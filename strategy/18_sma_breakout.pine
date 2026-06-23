@@ -4,7 +4,7 @@
 //   1. Plot 18 SMA on the chart.
 //   2. Two consecutive daily candles must close above the 18 SMA.
 //   3. Entry on a stop order at the high of the 2nd of those candles (breakout).
-//   4. Stop loss at the low of the candle preceding that 2-candle pattern.
+//   4. Stop loss at the most recent confirmed swing low.
 //   5. Exit (target) when daily close goes back below the 18 SMA.
 strategy("18 SMA Breakout Strategy", overlay=true,
      default_qty_type=strategy.percent_of_equity, default_qty_value=100,
@@ -13,8 +13,17 @@ strategy("18 SMA Breakout Strategy", overlay=true,
      calc_on_every_tick=true)
 
 smaLen = input.int(18, "SMA Length")
+swingBars = input.int(3, "Swing Low Lookback (bars each side)")
 sma18 = ta.sma(close, smaLen)
 plot(sma18, "18 SMA", color=color.orange, linewidth=2)
+
+// Most recently confirmed swing low (pivot low)
+pivotLow = ta.pivotlow(low, swingBars, swingBars)
+var float lastSwingLow = na
+if not na(pivotLow)
+    lastSwingLow := pivotLow
+
+plot(lastSwingLow, "Last Swing Low", color=color.red, style=plot.style_circles)
 
 // Rule 2: previous two completed candles both closed above the 18 SMA
 patternValid = close[1] > sma18[1] and close[2] > sma18[2]
@@ -22,9 +31,9 @@ patternValid = close[1] > sma18[1] and close[2] > sma18[2]
 var float slLevel = na
 
 if strategy.position_size == 0
-    if patternValid
-        // Rule 4: SL = low of the candle preceding the 2-candle pattern
-        slLevel := low[2]
+    if patternValid and not na(lastSwingLow)
+        // Rule 4: SL = most recent confirmed swing low
+        slLevel := lastSwingLow
         // Rule 3: entry = stop order at the breakout candle's high
         strategy.entry("Long", strategy.long, stop=high[1], comment="Breakout")
     else

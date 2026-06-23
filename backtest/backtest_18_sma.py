@@ -5,7 +5,7 @@ Rules implemented (mirrors strategy/18_sma_breakout.pine):
   1. Plot 18 SMA.
   2. Two consecutive daily candles must close above the 18 SMA.
   3. Entry: stop order at the high of the 2nd of those candles.
-  4. Stop loss: low of the candle preceding the 2-candle pattern.
+  4. Stop loss: most recent confirmed swing low.
   5. Exit: close goes back below the 18 SMA.
 
 Usage:
@@ -27,9 +27,23 @@ def load_ohlc(path: str) -> pd.DataFrame:
     return df[["date", "open", "high", "low", "close"]]
 
 
-def run_backtest(df: pd.DataFrame, sma_len: int = 18, commission_pct: float = 0.03) -> dict:
+def compute_swing_lows(df: pd.DataFrame, swing_bars: int = 3) -> pd.Series:
+    """Most recently confirmed pivot/swing low as of each bar (forward-filled)."""
+    low = df["low"]
+    n = len(df)
+    swing_low = pd.Series(np.nan, index=df.index)
+    for i in range(swing_bars, n - swing_bars):
+        window = low.iloc[i - swing_bars: i + swing_bars + 1]
+        if low.iloc[i] == window.min():
+            swing_low.iloc[i + swing_bars] = low.iloc[i]  # confirmed swing_bars later
+    return swing_low.ffill()
+
+
+def run_backtest(df: pd.DataFrame, sma_len: int = 18, swing_bars: int = 3,
+                  commission_pct: float = 0.03) -> dict:
     df = df.copy()
     df["sma18"] = df["close"].rolling(sma_len).mean()
+    df["swing_low"] = compute_swing_lows(df, swing_bars)
 
     trades = []
     in_position = False
@@ -40,9 +54,9 @@ def run_backtest(df: pd.DataFrame, sma_len: int = 18, commission_pct: float = 0.
 
         if not in_position:
             pattern_valid = prev1["close"] > prev1["sma18"] and prev2["close"] > prev2["sma18"]
-            if pattern_valid and not np.isnan(prev1["sma18"]):
+            if pattern_valid and not np.isnan(prev1["sma18"]) and not np.isnan(prev1["swing_low"]):
                 breakout_level = prev1["high"]
-                sl_level = prev2["low"]
+                sl_level = prev1["swing_low"]
                 if row["high"] > breakout_level:
                     entry_price = max(breakout_level, row["open"])
                     in_position = True

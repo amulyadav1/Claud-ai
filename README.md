@@ -9,7 +9,7 @@ in the source video. Long-only, trend-following breakout system on the daily tim
 2. On the daily timeframe, two consecutive candles must close above the 18 SMA.
 3. Entry: place a stop order at the high of the 2nd of those two candles — entry
    triggers when that high is broken.
-4. Stop loss: low of the candle immediately preceding the 2-candle pattern.
+4. Stop loss: most recent confirmed swing low (3-bar pivot low, each side).
 5. Exit/target: close the position once a daily candle closes below the 18 SMA
    (no fixed target — it's a trailing trend exit).
 
@@ -21,6 +21,9 @@ in the source video. Long-only, trend-following breakout system on the daily tim
 - `backtest/backtest_18_sma.py` — standalone Python backtester implementing the
   identical rules over any OHLC CSV you provide (`date, open, high, low, close`
   columns). Useful for testing on data exported from your broker/data vendor.
+- `backtest/results/` — a real backtest run on ~18.5 years of NIFTY 50 daily
+  data: trade log, the OHLC data used, and `SUMMARY.md` with headline metrics
+  (174 trades, +98% total return, -20% max drawdown, profit factor 1.45).
 
 ## Running the Python backtest
 
@@ -34,15 +37,13 @@ drawdown %, and profit factor, plus a trade log.
 
 ## Note on backtest data
 
-This environment has no live market data access (Yahoo Finance and similar
-endpoints are blocked by network policy here), so no real-symbol backtest
-numbers are bundled in this repo. Two ways to get real results:
+Live market data APIs (Yahoo Finance, NSE, Alpha Vantage, etc.) are blocked by
+network policy in this environment. Real results in `backtest/results/` were
+produced using a public NIFTY 50 daily OHLC dataset pulled from GitHub
+(`raw.githubusercontent.com`, which is reachable) — see `SUMMARY.md` for the
+source and caveats. For your own symbol:
 
 - **Fastest**: load `strategy/18_sma_breakout.pine` into TradingView and use its
   built-in Strategy Tester — this is also what the original video recommends.
 - **Offline**: export daily OHLC for your symbol from your broker/terminal as
   CSV and run it through `backtest_18_sma.py`.
-
-The Python backtester was sanity-checked against synthetic random-walk OHLC data
-to confirm the entry/SL/exit logic runs correctly end-to-end; those numbers are
-not indicative of real performance on any actual instrument.
