@@ -1,0 +1,40 @@
+//@version=5
+// 18 SMA Breakout Strategy
+// Rules:
+//   1. Plot 18 SMA on the chart.
+//   2. Two consecutive daily candles must close above the 18 SMA.
+//   3. Entry on a stop order at the high of the 2nd of those candles (breakout).
+//   4. Stop loss at the low of the candle preceding that 2-candle pattern.
+//   5. Exit (target) when daily close goes back below the 18 SMA.
+strategy("18 SMA Breakout Strategy", overlay=true,
+     default_qty_type=strategy.percent_of_equity, default_qty_value=100,
+     initial_capital=100000, currency=currency.INR,
+     commission_type=strategy.commission.percent, commission_value=0.03,
+     calc_on_every_tick=true)
+
+smaLen = input.int(18, "SMA Length")
+sma18 = ta.sma(close, smaLen)
+plot(sma18, "18 SMA", color=color.orange, linewidth=2)
+
+// Rule 2: previous two completed candles both closed above the 18 SMA
+patternValid = close[1] > sma18[1] and close[2] > sma18[2]
+
+var float slLevel = na
+
+if strategy.position_size == 0
+    if patternValid
+        // Rule 4: SL = low of the candle preceding the 2-candle pattern
+        slLevel := low[2]
+        // Rule 3: entry = stop order at the breakout candle's high
+        strategy.entry("Long", strategy.long, stop=high[1], comment="Breakout")
+    else
+        strategy.cancel("Long")
+
+if strategy.position_size > 0
+    strategy.exit("SL", from_entry="Long", stop=slLevel)
+    // Rule 5: exit once price closes back below the 18 SMA
+    if close < sma18
+        strategy.close("Long", comment="Below 18 SMA")
+
+plotshape(patternValid and strategy.position_size == 0, title="Pattern Forming",
+     style=shape.triangleup, location=location.belowbar, color=color.lime, size=size.tiny)
